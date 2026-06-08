@@ -1,16 +1,26 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const { sequelize } = require('../config/db');
 
-const TacheSchema = new mongoose.Schema({
-  nom: { type: String, required: true, trim: true },
-  description: { type: String, default: '' },
+const Projet = sequelize.define('Projet', {
+  nom: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    validate: {
+      notNull: { msg: 'Le nom du projet est requis' },
+      notEmpty: { msg: 'Le nom du projet est requis' }
+    }
+  },
+  description: {
+    type: DataTypes.TEXT,
+    defaultValue: ''
+  },
+  statut: {
+    type: DataTypes.ENUM('actif', 'archive', 'termine'),
+    defaultValue: 'actif'
+  }
+  // createdBy relation will be defined in index.js
+}, {
+  timestamps: true
 });
 
-const ProjetSchema = new mongoose.Schema({
-  nom: { type: String, required: [true, 'Le nom du projet est requis'], trim: true },
-  description: { type: String, default: '' },
-  statut: { type: String, enum: ['actif', 'archive', 'termine'], default: 'actif' },
-  taches: [TacheSchema],
-  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-}, { timestamps: true });
-
-module.exports = mongoose.model('Projet', ProjetSchema);
+module.exports = Projet;

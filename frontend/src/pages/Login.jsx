@@ -32,8 +32,8 @@ export default function Login() {
   }
 
   const fillDemo = (type) => {
-    if (type === 'employe') setForm(p => ({ ...p, email: 'ahmed@ocp.ma', password: '123456' }))
-    else setForm(p => ({ ...p, email: 'resp@ocp.ma', password: '123456' }))
+    if (type === 'employe') setForm(p => ({ ...p, email: 'ahmed@ocp.ma', password: 'password123' }))
+    else setForm(p => ({ ...p, email: 'resp@ocp.ma', password: 'password123' }))
   }
 
   return (

@@ -1,24 +1,67 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const { sequelize } = require('../config/db');
 
-const PointageSchema = new mongoose.Schema({
-  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  projet: { type: mongoose.Schema.Types.ObjectId, ref: 'Projet', required: true },
-  tacheId: { type: mongoose.Schema.Types.ObjectId },
-  tacheNom: { type: String, default: '' },
-  date: { type: Date, required: [true, 'La date est requise'] },
-  heureDebut: { type: String, required: [true, "L'heure de début est requise"] },
-  heureFin: { type: String, required: [true, "L'heure de fin est requise"] },
-  heures: { type: Number, required: true, min: 0 },
-  horaire: { type: String, enum: ['Administratif', 'Continu', 'Shift'], default: 'Administratif' },
-  description: { type: String, default: '' },
-  statut: { type: String, enum: ['brouillon', 'soumis', 'valide', 'rejete'], default: 'brouillon' },
-  commentaireRejet: { type: String, default: '' },
-  validePar: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  valideAt: { type: Date },
-}, { timestamps: true });
+const Pointage = sequelize.define('Pointage', {
+  tacheNom: {
+    type: DataTypes.STRING,
+    defaultValue: ''
+  },
+  date: {
+    type: DataTypes.DATEONLY,
+    allowNull: false,
+    validate: {
+      notNull: { msg: 'La date est requise' }
+    }
+  },
+  heureDebut: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    validate: {
+      notNull: { msg: "L'heure de début est requise" }
+    }
+  },
+  heureFin: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    validate: {
+      notNull: { msg: "L'heure de fin est requise" }
+    }
+  },
+  heures: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    validate: {
+      min: 0
+    }
+  },
+  horaire: {
+    type: DataTypes.ENUM('Administratif', 'Continu', 'Shift'),
+    defaultValue: 'Administratif'
+  },
+  description: {
+    type: DataTypes.TEXT,
+    defaultValue: ''
+  },
+  statut: {
+    type: DataTypes.ENUM('brouillon', 'soumis', 'valide', 'rejete'),
+    defaultValue: 'brouillon'
+  },
+  commentaireRejet: {
+    type: DataTypes.TEXT,
+    defaultValue: ''
+  },
+  valideAt: {
+    type: DataTypes.DATE,
+    allowNull: true
+  }
+  // relations: UserId, ProjetId, tacheId, validePar (User) will be added in index.js
+}, {
+  timestamps: true,
+  indexes: [
+    { fields: ['UserId', 'date'] },
+    { fields: ['statut'] },
+    { fields: ['ProjetId'] }
+  ]
+});
 
-PointageSchema.index({ user: 1, date: -1 });
-PointageSchema.index({ statut: 1 });
-PointageSchema.index({ projet: 1 });
-
-module.exports = mongoose.model('Pointage', PointageSchema);
+module.exports = Pointage;

@@ -1,32 +1,79 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { sequelize } = require('../config/db');
 
-const UserSchema = new mongoose.Schema({
-  nom: { type: String, required: [true, 'Le nom est requis'], trim: true },
-  email: { type: String, required: [true, "L'email est requis"], unique: true, lowercase: true, trim: true },
-  password: { type: String, required: [true, 'Le mot de passe est requis'], minlength: 6, select: false },
-  role: { type: String, enum: ['employe', 'responsable', 'admin'], default: 'employe' },
-  departement: { type: String, required: [true, 'Le département est requis'] },
-  avatar: { type: String },
-  actif: { type: Boolean, default: true },
-}, { timestamps: true });
-
-UserSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  this.password = await bcrypt.hash(this.password, 12);
-  if (!this.avatar) {
-    this.avatar = this.nom.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+const User = sequelize.define('User', {
+  nom: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    validate: {
+      notNull: { msg: 'Le nom est requis' },
+      notEmpty: { msg: 'Le nom est requis' }
+    }
+  },
+  email: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    unique: {
+      msg: 'Cet email est déjà utilisé'
+    },
+    validate: {
+      notNull: { msg: "L'email est requis" },
+      isEmail: { msg: "Format d'email invalide" }
+    }
+  },
+  password: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    validate: {
+      notNull: { msg: 'Le mot de passe est requis' },
+      len: [6, 100]
+    }
+  },
+  role: {
+    type: DataTypes.ENUM('employe', 'responsable', 'admin'),
+    defaultValue: 'employe'
+  },
+  departement: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    validate: {
+      notNull: { msg: 'Le département est requis' }
+    }
+  },
+  avatar: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  actif: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: true
   }
-  next();
+}, {
+  timestamps: true,
+  hooks: {
+    beforeSave: async (user, options) => {
+      if (user.changed('password')) {
+        user.password = await bcrypt.hash(user.password, 12);
+      }
+      if (!user.avatar && user.nom) {
+        user.avatar = user.nom.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+      }
+    }
+  }
 });
 
-UserSchema.methods.matchPassword = async function (enteredPassword) {
+// Méthode d'instance pour comparer le mot de passe
+User.prototype.matchPassword = async function(enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
-UserSchema.methods.getSignedJwtToken = function () {
-  const jwt = require('jsonwebtoken');
-  return jwt.sign({ id: this._id, role: this.role }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRE });
+// Méthode d'instance pour générer JWT
+User.prototype.getSignedJwtToken = function() {
+  return jwt.sign({ id: this.id, role: this.role }, process.env.JWT_SECRET, {
+    expiresIn: process.env.JWT_EXPIRE
+  });
 };
 
-module.exports = mongoose.model('User', UserSchema);
+module.exports = User;

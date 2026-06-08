@@ -1,8 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const Pointage = require('../models/Pointage');
-const User = require('../models/User');
+const { Pointage, User, Projet } = require('../models');
 const { protect, authorize } = require('../middleware/auth');
+const { Op } = require('sequelize');
 
 // GET /api/dashboard/employe — stats pour un employé
 router.get('/employe', protect, async (req, res) => {
@@ -10,7 +10,7 @@ router.get('/employe', protect, async (req, res) => {
     const now = new Date();
     const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    const allMine = await Pointage.find({ user: req.user._id });
+    const allMine = await Pointage.findAll({ where: { UserId: req.user.id } });
     const thisMes = allMine.filter(p => new Date(p.date) >= firstOfMonth);
 
     const totalHeures = thisMes.reduce((s, p) => s + p.heures, 0);
@@ -22,13 +22,17 @@ router.get('/employe', protect, async (req, res) => {
     for (let i = 6; i >= 0; i--) {
       const d = new Date(); d.setDate(d.getDate() - i);
       const dateStr = d.toISOString().split('T')[0];
-      const h = allMine.filter(p => p.date.toISOString().split('T')[0] === dateStr)
+      const h = allMine.filter(p => new Date(p.date).toISOString().split('T')[0] === dateStr)
                        .reduce((s, p) => s + p.heures, 0);
       days.push({ date: dateStr, heures: h, label: d.toLocaleDateString('fr-FR', { weekday: 'short' }) });
     }
 
-    const recent = await Pointage.find({ user: req.user._id })
-      .sort({ date: -1 }).limit(5).populate('projet', 'nom');
+    const recent = await Pointage.findAll({
+      where: { UserId: req.user.id },
+      order: [['date', 'DESC']],
+      limit: 5,
+      include: [{ model: Projet, attributes: ['id', 'nom'] }]
+    });
 
     res.json({ success: true, data: { totalHeures, statuts, days, recent } });
   } catch (err) {
@@ -39,24 +43,29 @@ router.get('/employe', protect, async (req, res) => {
 // GET /api/dashboard/responsable — stats globales
 router.get('/responsable', protect, authorize('responsable', 'admin'), async (req, res) => {
   try {
-    const allPoints = await Pointage.find().populate('user', 'nom departement').populate('projet', 'nom');
+    const allPoints = await Pointage.findAll({
+      include: [
+        { model: User, as: 'employe', attributes: ['id', 'nom', 'departement'] },
+        { model: Projet, attributes: ['id', 'nom'] }
+      ]
+    });
 
     const totalHeures = allPoints.reduce((s, p) => s + p.heures, 0);
     const pending = allPoints.filter(p => p.statut === 'soumis').length;
     const valH = allPoints.filter(p => p.statut === 'valide').reduce((s, p) => s + p.heures, 0);
-    const empCount = await User.countDocuments({ role: 'employe' });
+    const empCount = await User.count({ where: { role: 'employe' } });
 
     // Heures par projet
     const byProjet = {};
     allPoints.forEach(p => {
-      const nom = p.projet?.nom || 'Autre';
+      const nom = p.Projet?.nom || 'Autre';
       byProjet[nom] = (byProjet[nom] || 0) + p.heures;
     });
 
     // Heures par employé
     const byEmploye = {};
     allPoints.forEach(p => {
-      const nom = p.user?.nom || 'Inconnu';
+      const nom = p.employe?.nom || 'Inconnu';
       byEmploye[nom] = (byEmploye[nom] || 0) + p.heures;
     });
 

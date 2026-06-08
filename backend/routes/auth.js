@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const User = require('../models/User');
+const { User } = require('../models');
 const { protect } = require('../middleware/auth');
 
 // POST /api/auth/register
@@ -10,7 +10,7 @@ router.post('/register', async (req, res) => {
     if (!nom || !email || !password || !departement) {
       return res.status(400).json({ success: false, message: 'Tous les champs sont requis' });
     }
-    const existing = await User.findOne({ email });
+    const existing = await User.findOne({ where: { email } });
     if (existing) return res.status(400).json({ success: false, message: 'Email déjà utilisé' });
 
     const user = await User.create({ nom, email, password, role: role || 'employe', departement });
@@ -18,7 +18,7 @@ router.post('/register', async (req, res) => {
     res.status(201).json({
       success: true,
       token,
-      user: { _id: user._id, nom: user.nom, email: user.email, role: user.role, departement: user.departement, avatar: user.avatar }
+      user: { id: user.id, nom: user.nom, email: user.email, role: user.role, departement: user.departement, avatar: user.avatar }
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -29,22 +29,58 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) return res.status(400).json({ success: false, message: 'Email et mot de passe requis' });
+    
+    console.log(`[AUTH] Tentative de connexion pour : ${email}`);
 
-    const user = await User.findOne({ email }).select('+password');
-    if (!user || !(await user.matchPassword(password))) {
+    if (!email || !password) {
+      return res.status(400).json({ success: false, message: 'Email et mot de passe requis' });
+    }
+
+    // Rechercher l'utilisateur
+    const user = await User.findOne({ where: { email } });
+    
+    if (!user) {
+      console.log(`[AUTH] Utilisateur introuvable : ${email}`);
       return res.status(401).json({ success: false, message: 'Email ou mot de passe incorrect' });
     }
-    if (!user.actif) return res.status(403).json({ success: false, message: 'Compte désactivé' });
 
+    // Vérifier le mot de passe
+    const isMatch = await user.matchPassword(password);
+    if (!isMatch) {
+      console.log(`[AUTH] Mot de passe incorrect pour : ${email}`);
+      return res.status(401).json({ success: false, message: 'Email ou mot de passe incorrect' });
+    }
+
+    // Vérifier si le compte est actif
+    if (!user.actif) {
+      console.log(`[AUTH] Compte désactivé : ${email}`);
+      return res.status(403).json({ success: false, message: 'Compte désactivé' });
+    }
+
+    // Générer le token
     const token = user.getSignedJwtToken();
+    
+    console.log(`[AUTH] Connexion réussie : ${email} (Role: ${user.role})`);
+
     res.json({
       success: true,
       token,
-      user: { _id: user._id, nom: user.nom, email: user.email, role: user.role, departement: user.departement, avatar: user.avatar }
+      user: {
+        id: user.id,
+        nom: user.nom,
+        email: user.email,
+        role: user.role,
+        departement: user.departement,
+        avatar: user.avatar
+      }
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error(`[AUTH ERROR] ${err.stack}`);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Erreur serveur lors de la connexion',
+      error: process.env.NODE_ENV === 'development' ? err.message : undefined
+    });
   }
 });
 

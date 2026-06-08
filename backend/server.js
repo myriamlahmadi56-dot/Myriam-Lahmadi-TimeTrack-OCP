@@ -1,10 +1,18 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
-const connectDB = require('./config/db');
+const { connectDB, sequelize } = require('./config/db');
 
 dotenv.config();
 connectDB();
+
+// Import models to register them with Sequelize
+const models = require('./models');
+
+// Initialize models and database tables
+models.sequelize.sync({ alter: true }) // use 'alter: true' for safe sync or 'force: true' to recreate tables (Warning!)
+  .then(() => console.log('✅ Tables MySQL synchronisées avec Sequelize.'))
+  .catch(err => console.error('❌ Erreur synchronisation :', err));
 
 const app = express();
 

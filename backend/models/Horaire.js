@@ -1,10 +1,26 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const { sequelize } = require('../config/db');
 
-const HoraireSchema = new mongoose.Schema({
-  type: { type: String, required: true, unique: true },
-  plage: { type: String, required: true },
-  heuresParJour: { type: Number, required: true },
-  description: { type: String, default: '' },
-}, { timestamps: true });
+const Horaire = sequelize.define('Horaire', {
+  type: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    unique: true
+  },
+  plage: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  heuresParJour: {
+    type: DataTypes.FLOAT,
+    allowNull: false
+  },
+  description: {
+    type: DataTypes.TEXT,
+    defaultValue: ''
+  }
+}, {
+  timestamps: true
+});
 
-module.exports = mongoose.model('Horaire', HoraireSchema);
+module.exports = Horaire;
